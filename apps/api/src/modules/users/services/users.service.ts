@@ -2119,7 +2119,7 @@ Por segurança, altere essa senha no primeiro acesso.`;
     const rgVersoBuffer = this.parseOptionalImage(payload.fotoRgVersoBase64, "RG verso");
 
     const persistenceParams = {
-      STATUS: "F",
+      STATUS: "A",
       SITUACAO: "1",
       CPF: cpfDigits,
       NOME: this.normalizeOptionalText(payload.nome),
