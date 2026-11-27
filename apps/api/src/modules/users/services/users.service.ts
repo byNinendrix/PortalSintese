@@ -5,6 +5,7 @@ import * as path from "node:path";
 import * as nodemailer from "nodemailer";
 import * as QRCode from "qrcode";
 import { LegacyDatabaseService } from "../../../infra/legacy-database/legacy-database.service";
+import { EmailConfigService } from "../../email-config/services/email-config.service";
 import { renderPortalEmailTemplate } from "../../../shared/email/portal-email.template";
 import { CreateSolicitacaoFiliacaoDto } from "../dto/create-solicitacao-filiacao.dto";
 import { CreateUserDto } from "../dto/create-user.dto";
@@ -471,7 +472,10 @@ interface CarteiraLayoutPayload {
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(private readonly legacyDatabaseService: LegacyDatabaseService) {}
+  constructor(
+    private readonly legacyDatabaseService: LegacyDatabaseService,
+    private readonly emailConfigService: EmailConfigService,
+  ) {}
 
   private getCarteiraLayoutFilePath(): string {
     const customPath = process.env.CARTEIRA_LAYOUT_FILE?.trim();
@@ -2398,12 +2402,32 @@ Por segurança, altere essa senha no primeiro acesso.`;
       );
     });
 
+    const emailGravado: string | null = persistenceParams.EMAIL as string | null;
+
     try {
-      await this.sendFiliacaoNotificationEmail(protocolo);
-    } catch (emailError) {
+      await this.emailConfigService.sendFiliacaoSetorNotification(protocolo);
+    } catch (setorErr) {
       this.logger.warn(
-        `Falha ao enviar e-mail de notificação de filiação para protocolo=${protocolo}: ${emailError instanceof Error ? emailError.message : "erro desconhecido"}`
+        `Falha ao enviar notificacao (config independente) ao setor. protocolo=${protocolo}: ${setorErr instanceof Error ? setorErr.message : "erro desconhecido"}`
       );
+
+      try {
+        await this.sendFiliacaoNotificationEmail(protocolo);
+      } catch (legacyErr) {
+        this.logger.warn(
+          `Falha ao enviar notificacao (legado) ao setor. protocolo=${protocolo}: ${legacyErr instanceof Error ? legacyErr.message : "erro desconhecido"}`
+        );
+      }
+    }
+
+    if (emailGravado) {
+      try {
+        await this.emailConfigService.sendFiliacaoSolicitanteConfirmation(protocolo, emailGravado);
+      } catch (solicitanteErr) {
+        this.logger.warn(
+          `Falha ao enviar confirmacao ao solicitante. protocolo=${protocolo}: ${solicitanteErr instanceof Error ? solicitanteErr.message : "erro desconhecido"}`
+        );
+      }
     }
 
     return {

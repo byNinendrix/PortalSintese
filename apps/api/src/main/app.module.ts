@@ -7,8 +7,9 @@ import { LgpdModule } from "../modules/lgpd/lgpd.module";
 import { ParceirosModule } from "../modules/parceiros/parceiros.module";
 import { AuditoriaModule } from "../modules/auditoria/auditoria.module";
 import { UsersModule } from "../modules/users/users.module";
+import { EmailConfigModule } from "../modules/email-config/email-config.module";
 
 @Module({
-  imports: [LegacyDatabaseModule, AuthModule, UsersModule, ConveniosModule, ParceirosModule, LgpdModule, CongressosModule, AuditoriaModule]
+  imports: [LegacyDatabaseModule, AuthModule, UsersModule, ConveniosModule, ParceirosModule, LgpdModule, CongressosModule, AuditoriaModule, EmailConfigModule]
 })
 export class AppModule {}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MensagensAniversarioPage } from "../../configuracoes/mensagens-aniversario/MensagensAniversarioPage";
 import { ConfiguracaoApiWhatsAppPage } from "../../configuracoes/api-whatsapp/ConfiguracaoApiWhatsAppPage";
+import { ConfiguracaoEmailPage } from "../../configuracoes/email/ConfiguracaoEmailPage";
 import { ConsultaAniversariantesPage } from "../../configuracoes/consulta-aniversariantes/ConsultaAniversariantesPage";
 import { CarteiraLayoutConfigPage } from "../../carteira/pages/CarteiraLayoutConfigPage";
 import { CertificadoLayoutConfigPage } from "../../congressista/pages/CertificadoLayoutConfigPage";
@@ -9,6 +10,7 @@ import { CertificadoLayoutConfigPage } from "../../congressista/pages/Certificad
 type TabId =
   | "carteira"
   | "certificado"
+  | "email"
   | "api-whatsapp"
   | "cadastro-mensagem"
   | "consulta-aniversariantes";
@@ -25,6 +27,7 @@ const TAB_META: Record<TabId, TabMeta> = {
   "api-whatsapp": { id: "api-whatsapp", icon: "\uD83D\uDCF1", label: "Configuração API WhatsApp" },
   "cadastro-mensagem": { id: "cadastro-mensagem", icon: "\u2709\uFE0F", label: "Cadastro de mensagem de aniversário" },
   "consulta-aniversariantes": { id: "consulta-aniversariantes", icon: "\uD83C\uDF82", label: "Consulta aniversariantes do dia" },
+  "email": { id: "email", icon: "\u2709\uFE0F", label: "Configuracao de e-mail" },
 };
 
 const ANIVERSARIO_CHILDREN: TabId[] = ["api-whatsapp", "cadastro-mensagem", "consulta-aniversariantes"];
@@ -39,8 +42,9 @@ interface WelcomeCard {
 const WELCOME_CARDS: WelcomeCard[] = [
   { tabId: "carteira", icon: "\uD83C\uDFAB", label: "Layout da carteira", description: "Campos e estilo da carteira" },
   { tabId: "certificado", icon: "\uD83D\uDCC4", label: "Layout do certificado", description: "Layout do certificado do congresso" },
-  { tabId: "api-whatsapp", icon: "\uD83D\uDCF1", label: "API WhatsApp", description: "Configurar integração WhatsApp" },
-  { tabId: "cadastro-mensagem", icon: "\u2709\uFE0F", label: "Cadastro de mensagens", description: "Mensagens de aniversário" },
+  { tabId: "email", icon: "\u2709\uFE0F", label: "Configuracao de e-mail", description: "SMTP e notificacoes" },
+  { tabId: "api-whatsapp", icon: "\uD83D\uDCF1", label: "API WhatsApp", description: "Configurar integracao WhatsApp" },
+  { tabId: "cadastro-mensagem", icon: "\u2709\uFE0F", label: "Cadastro de mensagens", description: "Mensagens de aniversario" },
   { tabId: "consulta-aniversariantes", icon: "\uD83C\uDF82", label: "Aniversariantes do dia", description: "Consultar aniversariantes" },
 ];
 
@@ -78,6 +82,8 @@ export function LayoutSettingsPage() {
         return <MensagensAniversarioPage />;
       case "consulta-aniversariantes":
         return <ConsultaAniversariantesPage />;
+      case "email":
+        return <ConfiguracaoEmailPage />;
       default:
         return null;
     }
@@ -170,6 +176,13 @@ export function LayoutSettingsPage() {
             {renderSidebarItem("certificado", "\uD83D\uDCC4", "Layout do certificado", "Layout do certificado do congresso")}
           </div>
 
+          <p className="mb-2 mt-5 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+            Comunicacao
+          </p>
+          <div className="space-y-1">
+            {renderSidebarItem("email", "\u2709\uFE0F", "Configuracao de e-mail", "SMTP e notificacoes")}
+          </div>
+
           <div className="mt-5">
             <button
               type="button"
@@ -258,6 +271,7 @@ export function LayoutSettingsPage() {
               <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
                 {renderMobileSidebarItem("carteira", "\uD83C\uDFAB", "Layout da carteira")}
                 {renderMobileSidebarItem("certificado", "\uD83D\uDCC4", "Layout do certificado")}
+                {renderMobileSidebarItem("email", "\u2709\uFE0F", "Configuracao de e-mail")}
 
                 <div className="pt-3">
                   <button
