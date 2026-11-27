@@ -1707,93 +1707,6 @@ Por segurança, altere essa senha no primeiro acesso.`;
       { CPF: cpfDigits }
     );
 
-    const draftRows = await this.legacyDatabaseService.query<SolicitacaoFiliacaoDraftRow>(
-      `
-      Select Top 1
-        AGG_FILIACAO.REGISTRO,
-        AGG_FILIACAO.STATUS,
-        AGG_FILIACAO.PROTOCOLO,
-        AGG_FILIACAO.NOME,
-        AGG_FILIACAO.NOME_SOCIAL,
-        AGG_FILIACAO.PAI,
-        AGG_FILIACAO.MAE,
-        AGG_FILIACAO.NATURALIDADE,
-        AGG_FILIACAO.CEP,
-        AGG_FILIACAO.ENDERECO,
-        AGG_FILIACAO.NUMERO,
-        AGG_FILIACAO.COMPLEMENTO,
-        AGG_FILIACAO.BAIRRO,
-        AGG_FILIACAO.CIDADE,
-        AGG_FILIACAO.ESTADO,
-        AGG_FILIACAO.TELEFONE,
-        AGG_FILIACAO.CELULAR,
-        AGG_FILIACAO.CELULARII,
-        AGG_FILIACAO.DATANASCIMENTO,
-        AGG_FILIACAO.EMAIL,
-        AGG_FILIACAO.ESTADOCIVIL,
-        AGG_FILIACAO.ESPECIFICAR_GENERO,
-        AGG_FILIACAO.ORIENTACAO_SEXUAL,
-        AGG_FILIACAO.SEXO,
-        AGG_FILIACAO.RG,
-        AGG_FILIACAO.DATAEXPRG,
-        AGG_FILIACAO.SANGUE_TP_RH,
-        AGG_FILIACAO.RG_ORGAO,
-        AGG_FILIACAO.RG_UF,
-        AGG_FILIACAO.RACA,
-        AGG_FILIACAO.MATRICULA_ORGAO,
-        AGG_FILIACAO.CODIGO_EMPRESA,
-        AGG_FILIACAO.CODIGO_PREDIO,
-        AGG_FILIACAO.SITUACAO_FUNCIONAL,
-        AGG_FILIACAO.NIVELSALARIAL_ORGAO,
-        AGG_FILIACAO.CARGO_ORGAO,
-        AGG_FILIACAO.PROFISSAO_ORGAO,
-        AGG_FILIACAO.FUNCAO_ORGAO,
-        AGG_FILIACAO.VINCULO_ORGAO,
-        AGG_FILIACAO.CARGAHORARIA_ORGAO,
-        AGG_FILIACAO.ADMISSAO_ORGAO,
-        AGG_FILIACAO.APOSENTADORIA_ORGAO,
-        AGG_FILIACAO.DESCONTAR_INSS,
-        AGG_FILIACAO.DATA_DESCONTO_INSS,
-        AGG_FILIACAO.NUMERO_BENEFICIO_INSS,
-        AGG_FILIACAO.CODIGO_ESPECIE_INSS,
-        AGG_FILIACAO.ADICIONAR_OUTRA_FILIACAO,
-        AGG_FILIACAO.MATRICULA_ORGAOI,
-        AGG_FILIACAO.CODIGO_EMPRESAI,
-        AGG_FILIACAO.CODIGO_PREDIOI,
-        AGG_FILIACAO.SITUACAO_ORGAOI,
-        AGG_FILIACAO.NIVELSALARIAL_ORGAOI,
-        AGG_FILIACAO.CARGO_ORGAOI,
-        AGG_FILIACAO.PROFISSAO_ORGAOI,
-        AGG_FILIACAO.FUNCAO_ORGAOI,
-        AGG_FILIACAO.VINCULO_ORGAOI,
-        AGG_FILIACAO.CARGAHORARIA_ORGAOI,
-        AGG_FILIACAO.ADMISSAO_ORGAOI,
-        AGG_FILIACAO.APOSENTADORIA_ORGAOI,
-        AGG_FILIACAO.DESCONTAR_INSSI,
-        AGG_FILIACAO.DATA_DESCONTO_INSSI,
-        AGG_FILIACAO.NUMERO_BENEFICIO_INSSI,
-        AGG_FILIACAO.CODIGO_ESPECIE_INSSI,
-        AGG_FILIACAO.AUTORIZAR_DESCONTO,
-        AGG_FILIACAO.AUTORIZAR_LGPD,
-        AGG_FILIACAO.TERMO_LGPD,
-        AGG_FILIACAO.FOTO,
-        AGG_FILIACAO.FOTO_RESIDENCIA,
-        AGG_FILIACAO.FOTO_CONTRACHEQUE01,
-        AGG_FILIACAO.FOTO_CONTRACHEQUE02,
-        AGG_FILIACAO.FOTO_DOCUMENTO,
-        AGG_FILIACAO.FOTO_RG_FRENTE,
-        AGG_FILIACAO.FOTO_RG_VERSO
-      From
-        AGG_FILIACAO
-      Where
-        AGG_FILIACAO.CPF = @CPF
-        And AGG_FILIACAO.STATUS In ('A', 'F')
-      Order By
-        AGG_FILIACAO.REGISTRO Desc
-      `,
-      { CPF: cpfDigits }
-    );
-
     const sindicatoRows = await this.legacyDatabaseService.query<SolicitacaoFiliacaoTermosRow>(
       `
       Select Top 1
@@ -1806,138 +1719,86 @@ Por segurança, altere essa senha no primeiro acesso.`;
     );
 
     const pessoa = pessoaRows[0];
-    const draft = draftRows[0];
     const sindicato = sindicatoRows[0];
-    const normalizedStatus = this.normalizeScalar(draft?.STATUS)?.toUpperCase() ?? "";
-    const hasDraftInProgress = normalizedStatus === "A";
-    const shouldResetForNewRequest = normalizedStatus === "F";
-    const estadoCivilResolved = await this.resolveEstadoCivil(
-      cpfDigits,
-      hasDraftInProgress ? draft?.ESTADOCIVIL : pessoa?.ESTADOCIVIL
-    );
-
-    const pickText = (
-      draftValue: string | number | boolean | Date | Buffer | null | undefined,
-      pessoaValue?: string | number | boolean | Date | Buffer | null | undefined
-    ): string => {
-      if (shouldResetForNewRequest) {
-        return "";
-      }
-      if (hasDraftInProgress) {
-        return this.normalizeScalar(draftValue) ?? "";
-      }
-      return this.normalizeScalar(pessoaValue) ?? "";
-    };
-
-    const pickDate = (draftValue: Date | string | null | undefined, pessoaValue?: Date | string | null): string | null => {
-      if (shouldResetForNewRequest) {
-        return null;
-      }
-      if (hasDraftInProgress) {
-        return this.toDateIso(draftValue);
-      }
-      return this.toDateIso(pessoaValue ?? null);
-    };
-
-    const pickPhoto = (draftValue: Buffer | string | null | undefined, pessoaValue?: Buffer | string | null): string | null => {
-      if (shouldResetForNewRequest) {
-        return null;
-      }
-      if (hasDraftInProgress) {
-        return this.toFotoDataUrl(draftValue);
-      }
-      return this.toFotoDataUrl(pessoaValue ?? null);
-    };
+    const estadoCivilResolved = await this.resolveEstadoCivil(cpfDigits, pessoa?.ESTADOCIVIL);
 
     return {
       cpf: this.maskCpf(cpfDigits),
-      solicitacaoStatus: hasDraftInProgress ? "A" : shouldResetForNewRequest ? "F" : null,
-      hasDraftInProgress,
-      nome: pickText(draft?.NOME, pessoa?.NOME),
-      nomeSocial: pickText(draft?.NOME_SOCIAL, pessoa?.NOME_SOCIAL),
-      pai: pickText(draft?.PAI, pessoa?.PAI),
-      mae: pickText(draft?.MAE, pessoa?.MAE),
-      naturalidade: pickText(draft?.NATURALIDADE, pessoa?.NATURALIDADE),
-      cep: shouldResetForNewRequest
-        ? ""
-        : hasDraftInProgress
-          ? this.normalizeCep(draft?.CEP ?? undefined) ?? ""
-          : this.normalizeCep(pessoa?.CEP ?? undefined) ?? "",
-      endereco: pickText(draft?.ENDERECO, pessoa?.ENDERECO),
-      numero: pickText(draft?.NUMERO, pessoa?.NUMERO),
-      complemento: pickText(draft?.COMPLEMENTO, pessoa?.COMPLEMENTO),
-      bairro: pickText(draft?.BAIRRO, pessoa?.BAIRRO),
-      cidade: pickText(draft?.CIDADE, pessoa?.CIDADE),
-      estado: shouldResetForNewRequest
-        ? ""
-        : hasDraftInProgress
-          ? this.normalizeScalar(draft?.ESTADO)?.toUpperCase() ?? ""
-          : this.normalizeScalar(pessoa?.ESTADO)?.toUpperCase() ?? "",
-      telefone: pickText(draft?.TELEFONE, pessoa?.TELEFONE),
-      celular: pickText(draft?.CELULAR, pessoa?.CELULAR),
-      celularIi: pickText(draft?.CELULARII, pessoa?.CELULARII),
-      dataNascimento: pickDate(draft?.DATANASCIMENTO, pessoa?.DATANASCIMENTO),
-      email: shouldResetForNewRequest
-        ? ""
-        : hasDraftInProgress
-          ? this.normalizeScalar(draft?.EMAIL)?.toLowerCase() ?? ""
-          : this.normalizeScalar(loginRows[0]?.EMAIL)?.toLowerCase() ?? "",
+      solicitacaoStatus: null,
+      hasDraftInProgress: false,
+      nome: this.normalizeScalar(pessoa?.NOME) ?? "",
+      nomeSocial: this.normalizeScalar(pessoa?.NOME_SOCIAL) ?? "",
+      pai: this.normalizeScalar(pessoa?.PAI) ?? "",
+      mae: this.normalizeScalar(pessoa?.MAE) ?? "",
+      naturalidade: this.normalizeScalar(pessoa?.NATURALIDADE) ?? "",
+      cep: this.normalizeCep(pessoa?.CEP ?? undefined) ?? "",
+      endereco: this.normalizeScalar(pessoa?.ENDERECO) ?? "",
+      numero: this.normalizeScalar(pessoa?.NUMERO) ?? "",
+      complemento: this.normalizeScalar(pessoa?.COMPLEMENTO) ?? "",
+      bairro: this.normalizeScalar(pessoa?.BAIRRO) ?? "",
+      cidade: this.normalizeScalar(pessoa?.CIDADE) ?? "",
+      estado: this.normalizeScalar(pessoa?.ESTADO)?.toUpperCase() ?? "",
+      telefone: this.normalizeScalar(pessoa?.TELEFONE) ?? "",
+      celular: this.normalizeScalar(pessoa?.CELULAR) ?? "",
+      celularIi: this.normalizeScalar(pessoa?.CELULARII) ?? "",
+      dataNascimento: this.toDateIso(pessoa?.DATANASCIMENTO),
+      email: this.normalizeScalar(loginRows[0]?.EMAIL)?.toLowerCase() ?? "",
       estadoCivil: estadoCivilResolved,
-      especificarGenero: pickText(draft?.ESPECIFICAR_GENERO, pessoa?.ESPECIFICAR_GENERO),
-      orientacaoSexual: pickText(draft?.ORIENTACAO_SEXUAL, pessoa?.ORIENTACAO_SEXUAL),
-      sexo: pickText(draft?.SEXO, pessoa?.SEXO),
-      rg: pickText(draft?.RG, pessoa?.RG),
-      dataExpRg: pickDate(draft?.DATAEXPRG, pessoa?.DATAEXPRG),
-      sangueTpRh: pickText(draft?.SANGUE_TP_RH, pessoa?.SANGUE_TP_RH),
-      rgOrgao: pickText(draft?.RG_ORGAO, pessoa?.RG_ORGAO),
-      rgUf: pickText(draft?.RG_UF, pessoa?.RG_UF),
-      raca: pickText(draft?.RACA, pessoa?.RACA),
-      matriculaOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.MATRICULA_ORGAO) ?? "",
-      codigoEmpresa: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_EMPRESA) ?? "",
-      codigoPredio: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_PREDIO) ?? "",
-      situacaoFuncional: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.SITUACAO_FUNCIONAL) ?? "",
-      nivelSalarialOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.NIVELSALARIAL_ORGAO) ?? "",
-      cargoOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CARGO_ORGAO) ?? "",
-      profissaoOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.PROFISSAO_ORGAO) ?? "",
-      funcaoOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.FUNCAO_ORGAO) ?? "",
-      vinculoOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.VINCULO_ORGAO) ?? "",
-      cargaHorariaOrgao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CARGAHORARIA_ORGAO) ?? "",
-      admissaoOrgao: shouldResetForNewRequest ? null : this.toDateIso(draft?.ADMISSAO_ORGAO),
-      aposentadoriaOrgao: shouldResetForNewRequest ? null : this.toDateIso(draft?.APOSENTADORIA_ORGAO),
-      descontarInss: shouldResetForNewRequest ? "" : this.toInssOption(draft?.DESCONTAR_INSS),
-      dataDescontoInss: shouldResetForNewRequest ? null : this.toDateIso(draft?.DATA_DESCONTO_INSS),
-      numeroBeneficioInss: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.NUMERO_BENEFICIO_INSS) ?? "",
-      codigoEspecieInss: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_ESPECIE_INSS) ?? "",
-      adicionarOutraFiliacao: shouldResetForNewRequest ? false : this.isFlagEnabled(draft?.ADICIONAR_OUTRA_FILIACAO),
-      matriculaOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.MATRICULA_ORGAOI) ?? "",
-      codigoEmpresaI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_EMPRESAI) ?? "",
-      codigoPredioI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_PREDIOI) ?? "",
-      situacaoOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.SITUACAO_ORGAOI) ?? "",
-      nivelSalarialOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.NIVELSALARIAL_ORGAOI) ?? "",
-      cargoOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CARGO_ORGAOI) ?? "",
-      profissaoOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.PROFISSAO_ORGAOI) ?? "",
-      funcaoOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.FUNCAO_ORGAOI) ?? "",
-      vinculoOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.VINCULO_ORGAOI) ?? "",
-      cargaHorariaOrgaoI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CARGAHORARIA_ORGAOI) ?? "",
-      admissaoOrgaoI: shouldResetForNewRequest ? null : this.toDateIso(draft?.ADMISSAO_ORGAOI),
-      aposentadoriaOrgaoI: shouldResetForNewRequest ? null : this.toDateIso(draft?.APOSENTADORIA_ORGAOI),
-      descontarInssI: shouldResetForNewRequest ? "" : this.toInssOption(draft?.DESCONTAR_INSSI),
-      dataDescontoInssI: shouldResetForNewRequest ? null : this.toDateIso(draft?.DATA_DESCONTO_INSSI),
-      numeroBeneficioInssI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.NUMERO_BENEFICIO_INSSI) ?? "",
-      codigoEspecieInssI: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.CODIGO_ESPECIE_INSSI) ?? "",
-      autorizarDesconto: shouldResetForNewRequest ? false : hasDraftInProgress ? this.isFlagEnabled(draft?.AUTORIZAR_DESCONTO) : true,
-      autorizarLgpd: shouldResetForNewRequest ? false : hasDraftInProgress ? this.isFlagEnabled(draft?.AUTORIZAR_LGPD) : true,
-      termoLgpdConfirmacao: shouldResetForNewRequest ? "" : this.normalizeScalar(draft?.TERMO_LGPD) ?? "",
+      especificarGenero: this.normalizeScalar(pessoa?.ESPECIFICAR_GENERO) ?? "",
+      orientacaoSexual: this.normalizeScalar(pessoa?.ORIENTACAO_SEXUAL) ?? "",
+      sexo: this.normalizeScalar(pessoa?.SEXO) ?? "",
+      rg: this.normalizeScalar(pessoa?.RG) ?? "",
+      dataExpRg: this.toDateIso(pessoa?.DATAEXPRG),
+      sangueTpRh: this.normalizeScalar(pessoa?.SANGUE_TP_RH) ?? "",
+      rgOrgao: this.normalizeScalar(pessoa?.RG_ORGAO) ?? "",
+      rgUf: this.normalizeScalar(pessoa?.RG_UF) ?? "",
+      raca: this.normalizeScalar(pessoa?.RACA) ?? "",
+      matriculaOrgao: "",
+      codigoEmpresa: "",
+      codigoPredio: "",
+      situacaoFuncional: "",
+      nivelSalarialOrgao: "",
+      cargoOrgao: "",
+      profissaoOrgao: "",
+      funcaoOrgao: "",
+      vinculoOrgao: "",
+      cargaHorariaOrgao: "",
+      admissaoOrgao: null,
+      aposentadoriaOrgao: null,
+      descontarInss: "",
+      dataDescontoInss: null,
+      numeroBeneficioInss: "",
+      codigoEspecieInss: "",
+      adicionarOutraFiliacao: false,
+      matriculaOrgaoI: "",
+      codigoEmpresaI: "",
+      codigoPredioI: "",
+      situacaoOrgaoI: "",
+      nivelSalarialOrgaoI: "",
+      cargoOrgaoI: "",
+      profissaoOrgaoI: "",
+      funcaoOrgaoI: "",
+      vinculoOrgaoI: "",
+      cargaHorariaOrgaoI: "",
+      admissaoOrgaoI: null,
+      aposentadoriaOrgaoI: null,
+      descontarInssI: "",
+      dataDescontoInssI: null,
+      numeroBeneficioInssI: "",
+      codigoEspecieInssI: "",
+      autorizarDesconto: true,
+      autorizarLgpd: true,
+      termoLgpdConfirmacao: "",
       termoAutorizacaoDesconto: this.normalizeScalar(sindicato?.TEXTO_AUTORIZACAO_DESCONTO) ?? "",
       termoLgpdTexto: this.normalizeScalar(sindicato?.TERMO_LGPD) ?? "",
       termoLgpdDataExtenso: this.normalizeScalar(sindicato?.DATAEXTENSO) ?? "",
-      fotoPerfilUrl: pickPhoto(draft?.FOTO, pessoa?.FOTO_IMG),
-      fotoResidenciaUrl: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_RESIDENCIA),
-      fotoContracheque01Url: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_CONTRACHEQUE01),
-      fotoContracheque02Url: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_CONTRACHEQUE02),
-      fotoDocumentoUrl: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_DOCUMENTO),
-      fotoRgFrenteUrl: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_RG_FRENTE),
-      fotoRgVersoUrl: shouldResetForNewRequest ? null : this.toFotoDataUrl(draft?.FOTO_RG_VERSO),
+      fotoPerfilUrl: this.toFotoDataUrl(pessoa?.FOTO_IMG),
+      fotoResidenciaUrl: null,
+      fotoContracheque01Url: null,
+      fotoContracheque02Url: null,
+      fotoDocumentoUrl: null,
+      fotoRgFrenteUrl: null,
+      fotoRgVersoUrl: null,
       fatoresSanguineos: this.getLookupFatoresSanguineos()
     };
   }
@@ -2109,7 +1970,8 @@ Por segurança, altere essa senha no primeiro acesso.`;
       { label: "UF", value: payload.estado },
       { label: "Cidade", value: payload.cidade },
       { label: "Matricula", value: payload.matriculaOrgao },
-      { label: "Ente publico", value: payload.codigoEmpresa }
+      { label: "Ente publico", value: payload.codigoEmpresa },
+      { label: "Escola/Orgao", value: payload.codigoPredio }
     ];
 
     for (const field of requiredFields) {
@@ -2142,25 +2004,34 @@ Por segurança, altere essa senha no primeiro acesso.`;
       );
     }
 
-    const openDraftRows = await this.legacyDatabaseService.query<SolicitacaoFiliacaoDraftRow>(
-      `
-      Select Top 1
-        AGG_FILIACAO.REGISTRO,
-        AGG_FILIACAO.PROTOCOLO
-      From
-        AGG_FILIACAO
-      Where
-        AGG_FILIACAO.CPF = @CPF
-        And AGG_FILIACAO.STATUS = 'A'
-      Order By
-        AGG_FILIACAO.REGISTRO Desc
-      `,
-      { CPF: cpfDigits }
-    );
+    if (payload.adicionarOutraFiliacao) {
+      const requiredSecondVinculo = [
+        { label: "Matrícula (2º vínculo)", value: payload.matriculaOrgaoI },
+        { label: "Ente Público (2º vínculo)", value: payload.codigoEmpresaI },
+        { label: "Escola/Órgão (2º vínculo)", value: payload.codigoPredioI }
+      ];
 
-    const openDraft = openDraftRows[0];
-    const draftRegistro = this.normalizeScalar(openDraft?.REGISTRO);
-    const protocolo = this.normalizeScalar(openDraft?.PROTOCOLO) ?? (await this.generateUniqueProtocolo());
+      for (const field of requiredSecondVinculo) {
+        if ((field.value ?? "").trim().length === 0) {
+          throw new BadRequestException(`O campo ${field.label} e obrigatorio.`);
+        }
+      }
+
+      const mat1 = (payload.matriculaOrgao ?? "").trim().toUpperCase();
+      const emp1 = (payload.codigoEmpresa ?? "").trim().toUpperCase();
+      const pred1 = (payload.codigoPredio ?? "").trim().toUpperCase();
+      const mat2 = (payload.matriculaOrgaoI ?? "").trim().toUpperCase();
+      const emp2 = (payload.codigoEmpresaI ?? "").trim().toUpperCase();
+      const pred2 = (payload.codigoPredioI ?? "").trim().toUpperCase();
+
+      if (mat1 === mat2 && emp1 === emp2 && pred1 === pred2) {
+        throw new ConflictException(
+          "O primeiro e o segundo vínculo possuem a mesma matrícula, ente público e escola/órgão. Informe vínculos distintos."
+        );
+      }
+    }
+
+    const protocolo = await this.generateUniqueProtocolo();
 
     const photoPerfilBuffer = this.parseOptionalImage(payload.fotoPerfilBase64, "Foto perfil");
     const comprovanteBuffer = this.parseOptionalImage(payload.fotoResidenciaBase64, "Comprovante de residencia");
@@ -2252,99 +2123,113 @@ Por segurança, altere essa senha no primeiro acesso.`;
     };
 
     try {
-    if (draftRegistro) {
-      await this.legacyDatabaseService.query(
-        `
-        Update AGG_FILIACAO
-        Set
-          STATUS = @STATUS,
-          SITUACAO = @SITUACAO,
-          CPF = @CPF,
-          NOME = @NOME,
-          NOME_SOCIAL = @NOME_SOCIAL,
-          PAI = @PAI,
-          MAE = @MAE,
-          NATURALIDADE = @NATURALIDADE,
-          CEP = @CEP,
-          ENDERECO = @ENDERECO,
-          NUMERO = @NUMERO,
-          COMPLEMENTO = @COMPLEMENTO,
-          BAIRRO = @BAIRRO,
-          CIDADE = @CIDADE,
-          ESTADO = @ESTADO,
-          TELEFONE = @TELEFONE,
-          CELULAR = @CELULAR,
-          CELULARII = @CELULARII,
-          DATANASCIMENTO = @DATANASCIMENTO,
-          EMAIL = @EMAIL,
-          ESTADOCIVIL = @ESTADOCIVIL,
-          ESPECIFICAR_GENERO = @ESPECIFICAR_GENERO,
-          ORIENTACAO_SEXUAL = @ORIENTACAO_SEXUAL,
-          SEXO = @SEXO,
-          RG = @RG,
-          DATA_REGISTRO = @DATA_REGISTRO,
-          FOTO = @FOTO,
-          FOTO_RESIDENCIA = @FOTO_RESIDENCIA,
-          FOTO_CONTRACHEQUE01 = @FOTO_CONTRACHEQUE01,
-          FOTO_CONTRACHEQUE02 = @FOTO_CONTRACHEQUE02,
-          FOTO_DOCUMENTO = @FOTO_DOCUMENTO,
-          FOTO_RG_FRENTE = @FOTO_RG_FRENTE,
-          FOTO_RG_VERSO = @FOTO_RG_VERSO,
-          PROTOCOLO = @PROTOCOLO,
-          IP = @IP,
-          DATAEXPRG = @DATAEXPRG,
-          SANGUE_TP_RH = @SANGUE_TP_RH,
-          RG_ORGAO = @RG_ORGAO,
-          RG_UF = @RG_UF,
-          RACA = @RACA,
-          MATRICULA_ORGAO = @MATRICULA_ORGAO,
-          REGIAO_ORGAO = @REGIAO_ORGAO,
-          NIVELSALARIAL_ORGAO = @NIVELSALARIAL_ORGAO,
-          CARGAHORARIA_ORGAO = @CARGAHORARIA_ORGAO,
-          SITUACAO_FUNCIONAL = @SITUACAO_FUNCIONAL,
-          CARGO_ORGAO = @CARGO_ORGAO,
-          FUNCAO_ORGAO = @FUNCAO_ORGAO,
-          PROFISSAO_ORGAO = @PROFISSAO_ORGAO,
-          VINCULO_ORGAO = @VINCULO_ORGAO,
-          ADMISSAO_ORGAO = @ADMISSAO_ORGAO,
-          APOSENTADORIA_ORGAO = @APOSENTADORIA_ORGAO,
-          ADICIONAR_OUTRA_FILIACAO = @ADICIONAR_OUTRA_FILIACAO,
-          MATRICULA_ORGAOI = @MATRICULA_ORGAOI,
-          REGIAO_ORGAOI = @REGIAO_ORGAOI,
-          NIVELSALARIAL_ORGAOI = @NIVELSALARIAL_ORGAOI,
-          CARGAHORARIA_ORGAOI = @CARGAHORARIA_ORGAOI,
-          SITUACAO_ORGAOI = @SITUACAO_ORGAOI,
-          CARGO_ORGAOI = @CARGO_ORGAOI,
-          FUNCAO_ORGAOI = @FUNCAO_ORGAOI,
-          PROFISSAO_ORGAOI = @PROFISSAO_ORGAOI,
-          VINCULO_ORGAOI = @VINCULO_ORGAOI,
-          ADMISSAO_ORGAOI = @ADMISSAO_ORGAOI,
-          APOSENTADORIA_ORGAOI = @APOSENTADORIA_ORGAOI,
-          AUTORIZAR_DESCONTO = @AUTORIZAR_DESCONTO,
-          AUTORIZAR_LGPD = @AUTORIZAR_LGPD,
-          TERMO_LGPD = @TERMO_LGPD,
-          CODIGO_EMPRESA = @CODIGO_EMPRESA,
-          CODIGO_EMPRESAI = @CODIGO_EMPRESAI,
-          CODIGO_PREDIO = @CODIGO_PREDIO,
-          CODIGO_PREDIOI = @CODIGO_PREDIOI,
-          DESCONTAR_INSS = @DESCONTAR_INSS,
-          DATA_DESCONTO_INSS = @DATA_DESCONTO_INSS,
-          NUMERO_BENEFICIO_INSS = @NUMERO_BENEFICIO_INSS,
-          CODIGO_ESPECIE_INSS = @CODIGO_ESPECIE_INSS,
-          DESCONTAR_INSSI = @DESCONTAR_INSSI,
-          DATA_DESCONTO_INSSI = @DATA_DESCONTO_INSSI,
-          CODIGO_ESPECIE_INSSI = @CODIGO_ESPECIE_INSSI,
-          NUMERO_BENEFICIO_INSSI = @NUMERO_BENEFICIO_INSSI
+    await this.legacyDatabaseService.runInTransaction(async (txQuery) => {
+      await txQuery(`
+        DECLARE @lockResult INT;
+        EXEC @lockResult = sp_getapplock
+          @Resource = @LockResource,
+          @LockMode = 'Exclusive',
+          @LockOwner = 'Transaction',
+          @LockTimeout = 10000;
+        IF @lockResult < 0
+          THROW 50001, 'Nao foi possivel obter bloqueio para verificacao de duplicidade.', 1;
+      `, { LockResource: `FILIACAO_CPF_${cpfDigits}` });
+
+      const existingRows = await txQuery<{
+        MATRICULA_ORGAO: string | null;
+        CODIGO_EMPRESA: string | null;
+        CODIGO_PREDIO: string | null;
+        MATRICULA_ORGAOI: string | null;
+        CODIGO_EMPRESAI: string | null;
+        CODIGO_PREDIOI: string | null;
+        ADICIONAR_OUTRA_FILIACAO: number | boolean | null;
+      }>(`
+        Select
+          AGG_FILIACAO.MATRICULA_ORGAO,
+          AGG_FILIACAO.CODIGO_EMPRESA,
+          AGG_FILIACAO.CODIGO_PREDIO,
+          AGG_FILIACAO.MATRICULA_ORGAOI,
+          AGG_FILIACAO.CODIGO_EMPRESAI,
+          AGG_FILIACAO.CODIGO_PREDIOI,
+          AGG_FILIACAO.ADICIONAR_OUTRA_FILIACAO
+        From
+          AGG_FILIACAO
         Where
-          REGISTRO = @REGISTRO
-        `,
-        {
-          ...persistenceParams,
-          REGISTRO: draftRegistro
+          AGG_FILIACAO.CPF = @CPF
+          And AGG_FILIACAO.STATUS = 'A'
+      `, { CPF: cpfDigits });
+
+      const normalize = (v: string | null | undefined): string => (v ?? "").trim().toUpperCase();
+
+      const newMat1 = normalize(payload.matriculaOrgao);
+      const newEmp1 = normalize(payload.codigoEmpresa);
+      const newPred1 = normalize(payload.codigoPredio);
+      const hasSecond = Boolean(payload.adicionarOutraFiliacao);
+      const newMat2 = hasSecond ? normalize(payload.matriculaOrgaoI) : "";
+      const newEmp2 = hasSecond ? normalize(payload.codigoEmpresaI) : "";
+      const newPred2 = hasSecond ? normalize(payload.codigoPredioI) : "";
+
+      const vinculoMatch = (
+        mat: string, emp: string, pred: string,
+        existMat: string, existEmp: string, existPred: string
+      ): boolean => {
+        if (!mat || !emp || !pred || !existMat || !existEmp || !existPred) {
+          return false;
         }
-      );
-    } else {
-      await this.legacyDatabaseService.query(
+        return mat === existMat && emp === existEmp && pred === existPred;
+      };
+
+      let firstVinculoDuplicate = false;
+      let secondVinculoDuplicate = false;
+
+      for (const row of existingRows) {
+        const exMat1 = normalize(this.normalizeScalar(row.MATRICULA_ORGAO));
+        const exEmp1 = normalize(this.normalizeScalar(row.CODIGO_EMPRESA));
+        const exPred1 = normalize(this.normalizeScalar(row.CODIGO_PREDIO));
+        const exHasSecond = this.isFlagEnabled(row.ADICIONAR_OUTRA_FILIACAO);
+        const exMat2 = exHasSecond ? normalize(this.normalizeScalar(row.MATRICULA_ORGAOI)) : "";
+        const exEmp2 = exHasSecond ? normalize(this.normalizeScalar(row.CODIGO_EMPRESAI)) : "";
+        const exPred2 = exHasSecond ? normalize(this.normalizeScalar(row.CODIGO_PREDIOI)) : "";
+
+        if (vinculoMatch(newMat1, newEmp1, newPred1, exMat1, exEmp1, exPred1)) {
+          firstVinculoDuplicate = true;
+        }
+        if (vinculoMatch(newMat1, newEmp1, newPred1, exMat2, exEmp2, exPred2)) {
+          firstVinculoDuplicate = true;
+        }
+
+        if (hasSecond) {
+          if (vinculoMatch(newMat2, newEmp2, newPred2, exMat1, exEmp1, exPred1)) {
+            secondVinculoDuplicate = true;
+          }
+          if (vinculoMatch(newMat2, newEmp2, newPred2, exMat2, exEmp2, exPred2)) {
+            secondVinculoDuplicate = true;
+          }
+        }
+      }
+
+      if (firstVinculoDuplicate && secondVinculoDuplicate) {
+        throw new ConflictException(
+          "Já existe uma solicitação de filiação com a mesma matrícula, ente público e escola/órgão informados para ambos os vínculos."
+        );
+      }
+      if (firstVinculoDuplicate && hasSecond) {
+        throw new ConflictException(
+          "Já existe uma solicitação de filiação com a mesma matrícula, ente público e escola/órgão informados no primeiro vínculo. Envie somente o segundo vínculo."
+        );
+      }
+      if (firstVinculoDuplicate) {
+        throw new ConflictException(
+          "Já existe uma solicitação de filiação com a mesma matrícula, ente público e escola/órgão informados."
+        );
+      }
+      if (secondVinculoDuplicate) {
+        throw new ConflictException(
+          "Já existe uma solicitação de filiação com a mesma matrícula, ente público e escola/órgão informados no segundo vínculo. Envie somente o primeiro vínculo."
+        );
+      }
+
+      await txQuery(
         `
         Insert Into AGG_FILIACAO
           (
@@ -2511,7 +2396,7 @@ Por segurança, altere essa senha no primeiro acesso.`;
         `,
         persistenceParams
       );
-    }
+    });
 
     try {
       await this.sendFiliacaoNotificationEmail(protocolo);

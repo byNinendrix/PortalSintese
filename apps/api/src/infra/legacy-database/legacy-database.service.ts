@@ -2,9 +2,12 @@ import { Injectable, Logger } from "@nestjs/common";
 import * as mssql from "mssql";
 import { loadEnv } from "../../config/env";
 
+export type TransactionQueryFn = <T>(sqlText: string, params?: Record<string, unknown>) => Promise<T[]>;
+
 export interface LegacyDatabaseGateway {
   checkHealth(): Promise<{ status: "not_configured" | "ok" | "error" }>;
   query<T>(sqlText: string, params?: Record<string, unknown>): Promise<T[]>;
+  runInTransaction<R>(fn: (query: TransactionQueryFn) => Promise<R>): Promise<R>;
 }
 
 const BINARY_PARAMETER_NAMES = new Set([
@@ -159,6 +162,50 @@ export class LegacyDatabaseService implements LegacyDatabaseGateway {
 
     const result = await request.query<T>(sqlText);
     return result.recordset;
+  }
+
+  async runInTransaction<R>(fn: (query: TransactionQueryFn) => Promise<R>): Promise<R> {
+    const pool = await this.getPool();
+    const transaction = new mssql.Transaction(pool);
+    await transaction.begin();
+
+    const txQuery: TransactionQueryFn = async <T>(sqlText: string, params?: Record<string, unknown>): Promise<T[]> => {
+      const request = new mssql.Request(transaction);
+
+      if (params) {
+        for (const [key, value] of Object.entries(params)) {
+          if (BINARY_PARAMETER_NAMES.has(key)) {
+            request.input(key, mssql.VarBinary(mssql.MAX), Buffer.isBuffer(value) ? value : null);
+            continue;
+          }
+          if (Buffer.isBuffer(value)) {
+            request.input(key, mssql.VarBinary(mssql.MAX), value);
+            continue;
+          }
+          if (typeof value === "string") {
+            request.input(key, mssql.NVarChar(mssql.MAX), value);
+            continue;
+          }
+          request.input(key, value as number | boolean | Date | null);
+        }
+      }
+
+      const result = await request.query<T>(sqlText);
+      return result.recordset;
+    };
+
+    try {
+      const result = await fn(txQuery);
+      await transaction.commit();
+      return result;
+    } catch (error) {
+      try {
+        await transaction.rollback();
+      } catch (rollbackError) {
+        this.logger.warn("Transaction rollback failed.", rollbackError as Error);
+      }
+      throw error;
+    }
   }
 }
 
