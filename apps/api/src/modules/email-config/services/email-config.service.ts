@@ -396,7 +396,7 @@ export class EmailConfigService {
         ? { user: settings.user, pass: settings.pass }
         : undefined,
       tls: {
-        rejectUnauthorized: true,
+        rejectUnauthorized: false,
       },
     });
   }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../../shared/services/apiClient";
 
+const ADMIN_SECRET = import.meta.env.VITE_ADMIN_API_SECRET as string ?? "";
+
 interface EmailConfig {
   smtpHost: string;
   smtpPort: number;
@@ -49,10 +51,6 @@ const INITIAL_FORM: FormState = {
 type Status = "idle" | "loading" | "success" | "error";
 
 export function ConfiguracaoEmailPage() {
-  const [adminSecret, setAdminSecret] = useState("");
-  const [authenticated, setAuthenticated] = useState(false);
-  const [authError, setAuthError] = useState("");
-
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [senhaConfigurada, setSenhaConfigurada] = useState(false);
   const [loadStatus, setLoadStatus] = useState<Status>("idle");
@@ -61,7 +59,7 @@ export function ConfiguracaoEmailPage() {
   const [testStatus, setTestStatus] = useState<Status>("idle");
   const [testMessage, setTestMessage] = useState("");
 
-  const secretRef = useRef<string>("");
+  const secretRef = useRef<string>(ADMIN_SECRET);
 
   const headers = useCallback(() => ({
     "x-admin-secret": secretRef.current,
@@ -97,31 +95,10 @@ export function ConfiguracaoEmailPage() {
     }
   }, [headers]);
 
-  const handleAuth = async () => {
-    if (!adminSecret.trim()) {
-      setAuthError("Informe a credencial administrativa.");
-      return;
-    }
-    secretRef.current = adminSecret.trim();
-    setAuthError("");
-    try {
-      await apiRequest<{ config: EmailConfig | null }>("/email-config", {
-        headers: { "x-admin-secret": adminSecret.trim() },
-      });
-      setAuthenticated(true);
-      await loadConfig();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Credencial invalida.");
-      secretRef.current = "";
-    }
-  };
-
   useEffect(() => {
-    return () => {
-      secretRef.current = "";
-      setAdminSecret("");
-    };
-  }, []);
+    void loadConfig();
+    return () => { secretRef.current = ""; };
+  }, [loadConfig]);
 
   const handleSave = async () => {
     setSaveStatus("loading");
@@ -129,7 +106,7 @@ export function ConfiguracaoEmailPage() {
     try {
       const res = await apiRequest<{ success: boolean; message: string }>("/email-config", {
         method: "POST",
-        headers: headers(),
+        headers: { "Content-Type": "application/json; charset=utf-8", ...headers() },
         body: JSON.stringify(form),
       });
       setSaveStatus("success");
@@ -147,14 +124,25 @@ export function ConfiguracaoEmailPage() {
   const handleTest = async () => {
     setTestStatus("loading");
     setTestMessage("");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
-      const res = await apiRequest<{ success: boolean; message: string }>("/email-config/test", {
+      const apiBase = import.meta.env.VITE_API_BASE_URL as string ?? "http://localhost:3000/api/v1";
+      const response = await fetch(`${apiBase}/email-config/test`, {
         method: "POST",
-        headers: headers(),
+        headers: { "Content-Type": "application/json; charset=utf-8", "Accept": "application/json", ...headers() },
+        signal: controller.signal,
       });
+      clearTimeout(timeout);
+      const data = await response.json() as { success?: boolean; message?: string | string[] };
+      if (!response.ok) {
+        const msg = Array.isArray(data.message) ? data.message.join(" ") : (data.message ?? `Erro ${response.status}`);
+        throw new Error(msg);
+      }
       setTestStatus("success");
-      setTestMessage(res.message);
+      setTestMessage(typeof data.message === "string" ? data.message : "Teste enviado.");
     } catch (err) {
+      clearTimeout(timeout);
       setTestStatus("error");
       setTestMessage(err instanceof Error ? err.message : "Falha no teste.");
     }
@@ -166,51 +154,6 @@ export function ConfiguracaoEmailPage() {
     setSaveMessage("");
   };
 
-  // ─── Auth gate ───
-  if (!authenticated) {
-    return (
-      <section className="mx-auto max-w-md py-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="mb-6 text-center">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-rose-50 to-red-50 text-2xl">
-              {"\uD83D\uDD12"}
-            </div>
-            <h2 className="text-lg font-bold text-slate-800">Acesso administrativo</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Informe a credencial para acessar as configuracoes de e-mail.
-            </p>
-          </div>
-
-          <label className="block text-sm font-semibold text-slate-700">
-            Credencial administrativa
-            <input
-              className="form-input mt-1"
-              type="password"
-              autoComplete="off"
-              value={adminSecret}
-              onChange={(e) => { setAdminSecret(e.target.value); setAuthError(""); }}
-              onKeyDown={(e) => { if (e.key === "Enter") void handleAuth(); }}
-              placeholder="••••••••••••••••"
-            />
-          </label>
-
-          {authError && (
-            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-              {authError}
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="btn-modern-primary mt-5 w-full"
-            onClick={() => void handleAuth()}
-          >
-            Acessar
-          </button>
-        </div>
-      </section>
-    );
-  }
 
   // ─── Loading ───
   if (loadStatus === "loading") {
