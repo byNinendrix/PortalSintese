@@ -1172,6 +1172,58 @@ Por segurança, altere essa senha no primeiro acesso.`;
     });
   }
 
+  private async sendFiliacaoNotificationEmail(protocolo: string) {
+    const settings = await this.getSindicatoMailSettings();
+
+    if (!settings.SMTP_SERVIDOR || !settings.SMTP_PORTA || !settings.EMAIL) {
+      throw new Error("Configuração SMTP incompleta para envio de notificação.");
+    }
+
+    const port = Number(settings.SMTP_PORTA);
+    const useAuth = this.isAutenticacaoEnabled(settings.AUTENTICACAO);
+    const secure = port === 465;
+    const fromName = settings.NOME_EMAIL?.trim() || "Sintese";
+    const fromEmail = settings.EMAIL.trim();
+
+    const transporter = nodemailer.createTransport({
+      host: settings.SMTP_SERVIDOR.trim(),
+      port,
+      secure,
+      auth: useAuth
+        ? {
+            user: settings.USUARIO_EMAIL?.trim() || fromEmail,
+            pass: settings.SENHA_EMAIL?.trim() || ""
+          }
+        : undefined,
+      tls: {
+        rejectUnauthorized: false
+      }
+    });
+
+    const text = `Nova solicitação de filiação disponível para avaliação.\nProtocolo: ${protocolo}\n\nAcesse o sistema para analisar a solicitação.`;
+
+    const html = renderPortalEmailTemplate({
+      title: "Nova Solicitação de Filiação",
+      subtitle: "Avaliação pendente",
+      tone: "info",
+      identificationLabel: "Protocolo",
+      identificationValue: protocolo,
+      contentHtml: `
+        <p style="margin:0 0 12px 0;">Uma nova solicitação de filiação foi enviada pelo portal e está disponível para avaliação.</p>
+        <p style="margin:0;">Acesse o sistema para analisar e tomar as providências necessárias.</p>
+      `,
+      footerText: "Portal do Filiad@ | SINTESE"
+    });
+
+    await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to: "filiacaoepatrimonio@sintese.org.br",
+      subject: `Nova Solicitação de Filiação - Protocolo ${protocolo}`,
+      text,
+      html
+    });
+  }
+
   private maskCpfForWhatsapp(cpfDigits: string): string {
     if (cpfDigits.length !== 11) {
       return cpfDigits;
@@ -2458,6 +2510,14 @@ Por segurança, altere essa senha no primeiro acesso.`;
           )
         `,
         persistenceParams
+      );
+    }
+
+    try {
+      await this.sendFiliacaoNotificationEmail(protocolo);
+    } catch (emailError) {
+      this.logger.warn(
+        `Falha ao enviar e-mail de notificação de filiação para protocolo=${protocolo}: ${emailError instanceof Error ? emailError.message : "erro desconhecido"}`
       );
     }
 

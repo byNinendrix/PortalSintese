@@ -414,6 +414,7 @@ export function SolicitarFiliacaoPage() {
   const [formData, setFormData] = useState<SolicitacaoFormData>(() => buildInitialFormData());
   const [attachments, setAttachments] = useState<AttachmentState>(EMPTY_ATTACHMENTS);
   const [submissionMessage, setSubmissionMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [successProtocolo, setSuccessProtocolo] = useState<string | null>(null);
   const [cepFeedback, setCepFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isCepLookupLoading, setIsCepLookupLoading] = useState(false);
   const [cameraField, setCameraField] = useState<AttachmentKey | null>(null);
@@ -991,11 +992,12 @@ export function SolicitarFiliacaoPage() {
 
     try {
       const response = await createMutation.mutateAsync(payload);
-      setSubmissionMessage({
-        type: "success",
-        message: `${response.message} Protocolo: ${response.protocolo}`
-      });
+      setSuccessProtocolo(response.protocolo ?? null);
+      setFormData(buildInitialFormData());
+      setAttachments(EMPTY_ATTACHMENTS);
+      setSubmissionMessage(null);
       setStep(1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
       const isPayloadTooLarge =
         typeof error === "object" &&
@@ -1067,9 +1069,58 @@ export function SolicitarFiliacaoPage() {
     "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100";
   const editableClass =
     "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100";
+  function handleNewRequest() {
+    setSuccessProtocolo(null);
+    setFormData(buildInitialFormData());
+    setAttachments(EMPTY_ATTACHMENTS);
+    setSubmissionMessage(null);
+    setStep(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const requiredEditableClass =
     "w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-base text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
   const lockedClass = "w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-base text-slate-700";
+
+  if (successProtocolo) {
+    return (
+      <section className="auth-card-modern mx-auto w-full max-w-[700px]">
+        <div className="mb-4 flex justify-center px-3 sm:px-4">
+          <img
+            src="/logo-sintese-oficial.png"
+            alt="Logo SINTESE"
+            className="block h-auto object-contain"
+            style={{ width: "320px", maxWidth: "100%" }}
+          />
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-3xl text-white">
+            ✓
+          </div>
+          <h1 className="mb-2 text-xl font-extrabold text-emerald-800">Solicitação Enviada com Sucesso!</h1>
+          <p className="mb-4 text-sm text-emerald-700">
+            Sua solicitação de filiação foi enviada e está aguardando avaliação.
+          </p>
+          <div className="mb-6 rounded-xl border border-emerald-300 bg-white px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Número do Protocolo</p>
+            <p className="mt-1 text-lg font-extrabold text-slate-900">{successProtocolo}</p>
+          </div>
+          <p className="mb-6 text-xs text-slate-600">
+            Guarde este número para acompanhamento. Você receberá retorno do sindicato em breve.
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Button type="button" className="btn-modern-primary w-full" onClick={handleNewRequest}>
+              Nova Solicitação
+            </Button>
+            <Link to="/" className="btn-modern-danger inline-flex w-full items-center justify-center rounded-xl px-4 py-2 text-sm font-bold">
+              Voltar ao Início
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="auth-card-modern mx-auto w-full max-w-[700px]">
